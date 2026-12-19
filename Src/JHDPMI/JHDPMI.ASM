@@ -316,7 +316,6 @@ unhookivt proc
 	mov [edx+hooks], cl
 
 	@dprintf "jhdpmi unhookivt: array index=%u, next index=%d", eax, ecx
-
 	ret
 
 unhookivt endp

@@ -5,7 +5,7 @@ dispgdt : display GDT; won't run with hdpmi option -s
 dispidt : display IDT; won't run with hdpmi option -s
 dostest : test int 21h 
 dpmitest: simplest DPMI client, just terminates with int 21h, ah=4Ch
-enuhlt  : test HLT emulation
+emuhlt  : test HLT emulation
 example : tran's IRQ sample
 exc00   : test exc 00 to int 00
 exc01mz : test int 1 routing
