@@ -6,6 +6,8 @@
   þ fixed regression in v3.22-v3.24: int 31h, ax=800h (physical address
     mapping) may have returned a wrong linear address if multiple mappings
     occured.
+  þ IOPL0 variant: check for client SS default bit was missing in CLI trap
+    handler stack frame setup, may have caused a GPF in ring 0.
 
 
   25.11.2026, version 3.24

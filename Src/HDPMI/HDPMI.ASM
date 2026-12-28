@@ -3787,6 +3787,13 @@ clitrapped:
 	les edi, [esp+3*4].EMUINSFR.rSSSP
 	lea edi, [edi-sizeof IRETSPM]
 	mov [esp+3*4].EMUINSFR.rSP, edi
+;--- v3.25: check bitness of SS & adjust EDI if needed
+	mov eax, es
+	lar eax,eax
+	bt eax,22
+	jc @F
+	movzx edi,di
+@@:
 ;--- store client's current CS:E/IP and flags (with adjusted IF) there
   if ?32BIT
 	mov eax, esi
