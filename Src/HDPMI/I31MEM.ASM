@@ -1385,6 +1385,8 @@ endif
 if ?USESEARCHREGION
 
 ;--- v3.22: check if region edx:eax is already mapped;
+;--- edx=phys. address
+;--- eax=size in pages
 ;--- called by mapphysregion (ax=800h)
 ;--- C: no region found, edx & eax must be preserved.
 ;--- NC: region found, size adjusted if req. size was larger.
@@ -1394,6 +1396,7 @@ searchregion proc
 	mov ebx, offset pMemItems
 	jmp skipregion
 nextitem:
+;	@dprintf "searchregion: flags=%X, dwBase=%lX, dwSize=%lX",word ptr [ebx].MEMITEM.flags,[ebx].MEMITEM.dwBase, [ebx].MEMITEM.dwSize
 	test [ebx].MEMITEM.flags,HDLF_MAPPED
 	jz skipregion
 	mov ecx,[ebx].MEMITEM.dwSize
@@ -1404,11 +1407,13 @@ nextitem:
 	test [ecx].MEMITEM.flags,HDLF_ALLOC
 	jnz skipregion              ;no, so not interested
 
+;	@dprintf "searchregion: next item free, flags=%X, dwBase=%lX, dwSize=%lX",word ptr [ecx].MEMITEM.flags,[ecx].MEMITEM.dwBase, [ecx].MEMITEM.dwSize
 	mov ecx,[ecx].MEMITEM.dwSize
 	add ecx,[ebx].MEMITEM.dwSize
 	cmp eax,ecx
 	ja skipregion               ;size still not enough, so go on
 @@:
+;--- ecx = (max) size in pages of curr mapping region
 ;--- size of region would suffice; get physical start address
 	push eax
 	mov eax,[ebx].MEMITEM.dwBase
@@ -1423,27 +1428,33 @@ nextitem:
 	cmp edx, esi
 	jb skipregion	;if req start below region start
 
-;--- calculate the (new) size of this mapping region:
-;--- (edx + (eax shl 12) - esi [phys addr(ebx.base)]) shr 12
-;--- if new size > (old size + size new block), it's better
-;--- to create a new region than to enlarge this one.
+;--- calculate the (new) size of this potential mapping region:
+;--- edi = (edx + (eax shl 12) - esi [phys addr(ebx.base)]) shr 12
 
 	mov edi, eax
 	shl edi, 12
-	add edi, edx   ;this cannot overflow (checked by caller)
+	add edi, edx   ;edi=phys. end address - this cannot overflow (checked by caller)
 	sub edi, esi
-	shr edi, 12    ;EDI=new pages of (enlarged) region
+	shr edi, 12    ;EDI=pages of (enlarged) region
 
+;--- v3.25: check if this size is <= max size (fixed regression in v3.22-v3.24)
+	cmp ecx, edi
+	jb skipregion
+
+;--- check if edi (new size) <= eax (size new block) + [ebx].dwSize (size curr block)
+;--- if no, it's better to create a new region than to enlarge this one, else
+;--- linear address space would be wasted.
 	push eax
-	add eax,[ebx].MEMITEM.dwSize
-	cmp eax, edi   ;wasting address space?
+	add eax, [ebx].MEMITEM.dwSize
+	cmp edi, eax
 	pop eax
-	jnc foundregion
+	jbe foundregion
 skipregion:
 	mov ebx,[ebx].MEMITEM.pNext
 	and ebx,ebx
 	jnz nextitem
 error:
+;	@dprintf "searchregion: failed, edx=%lX, eax=%lX",edx,eax
 	stc
 	ret
 

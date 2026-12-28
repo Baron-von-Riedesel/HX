@@ -1,6 +1,13 @@
  
  History HDPMI 
 
+  __.__.____, version 3.25
+
+  þ fixed regression in v3.22-v3.24: int 31h, ax=800h (physical address
+    mapping) may have returned a wrong linear address if multiple mappings
+    occured.
+
+
   25.11.2026, version 3.24
 
   þ optional extension a for cmdline option -x added.

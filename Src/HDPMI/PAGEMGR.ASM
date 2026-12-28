@@ -375,7 +375,7 @@ pm_mapphysregion proc public uses es
 
 	pushad
 
-	@dprintf "pm_mapphysregion: phys. addr=%lX, size=%lX", edx, ecx
+	@dprintf "pm_mapphysregion: phys. addr=%lX, size=%lX, lin. addr=%lX", edx, ecx, eax
 	jecxz done
 
 	push byte ptr _FLATSEL_
