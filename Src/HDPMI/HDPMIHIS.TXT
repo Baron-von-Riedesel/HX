@@ -8,6 +8,7 @@
     occured.
   þ IOPL0 variant: check for client SS default bit was missing in CLI trap
     handler stack frame setup, may have caused a GPF in ring 0.
+  þ int 31h, ax=800h: enlarging a mapping region never worked.
 
 
   25.11.2026, version 3.24

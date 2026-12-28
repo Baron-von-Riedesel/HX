@@ -387,12 +387,12 @@ intr4B proc near public
 
 ;*** if ah=81h (VDS), just al=0B/0C ok to route to real-mode
 
-	@dprintf "int4B: AX=%X,ES:DI=%X:%X",ax,es,di
+	@dprintf "int4B: AX=%X,ES:EDI=%lX:%lX",ax,es,edi
 	cmp ah,81h
 	jnz @F
 	cmp al,02h	;00 and 01 are NOPs, 02 just register API
 	jbe @F
-if ?SUPP4B8105		  
+if ?SUPP4B8105
 	cmp al,05h	;05 scatter lock will be translated!
 	jz vds_05
 	cmp al,06h	;05 scatter unlock is accepted
@@ -456,11 +456,11 @@ endif
 	mov ebp, eax
 	mov esi,es:[edi].EDDS.dwSize
 	lea esi, [eax+esi-1]
-	call pm_Linear2PT
+	call pm_Linear2PT   ;eax (=start) valid linear address?
 	jc error07
 	push edi
 	mov eax, esi
-	call pm_Linear2PT
+	call pm_Linear2PT   ;eax (=end) valid linear address?
 	mov ecx, edi
 	pop edi
 	jc error07

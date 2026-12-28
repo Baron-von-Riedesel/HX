@@ -1399,22 +1399,21 @@ nextitem:
 ;	@dprintf "searchregion: flags=%X, dwBase=%lX, dwSize=%lX",word ptr [ebx].MEMITEM.flags,[ebx].MEMITEM.dwBase, [ebx].MEMITEM.dwSize
 	test [ebx].MEMITEM.flags,HDLF_MAPPED
 	jz skipregion
+;--- v3.25: get max size of mapping region in ECX
 	mov ecx,[ebx].MEMITEM.dwSize
-	cmp eax,ecx
-	jbe @F                      ;size would be enough
-	mov ecx,[ebx].MEMITEM.pNext ;check if next region is free
-	jecxz skipregion
-	test [ecx].MEMITEM.flags,HDLF_ALLOC
-	jnz skipregion              ;no, so not interested
-
-;	@dprintf "searchregion: next item free, flags=%X, dwBase=%lX, dwSize=%lX",word ptr [ecx].MEMITEM.flags,[ecx].MEMITEM.dwBase, [ecx].MEMITEM.dwSize
-	mov ecx,[ecx].MEMITEM.dwSize
-	add ecx,[ebx].MEMITEM.dwSize
-	cmp eax,ecx
-	ja skipregion               ;size still not enough, so go on
+	mov esi,[ebx].MEMITEM.pNext ;check if next region is free
+	and esi,esi
+	jz @F
+	test [esi].MEMITEM.flags,HDLF_ALLOC
+	jnz @F
+	add ecx,[esi].MEMITEM.dwSize
+;	@dprintf "searchregion: next item free, flags=%X, dwBase=%lX, dwSize=%lX",word ptr [esi].MEMITEM.flags,[esi].MEMITEM.dwBase, [esi].MEMITEM.dwSize
 @@:
+	cmp eax,ecx
+	ja skipregion       ;size too small, so go on
+
 ;--- ecx = (max) size in pages of curr mapping region
-;--- size of region would suffice; get physical start address
+;--- get physical start address
 	push eax
 	mov eax,[ebx].MEMITEM.dwBase
 	call pm_Linear2PT	;get linear address of PTE for EAX in EDI
@@ -1458,14 +1457,31 @@ error:
 	stc
 	ret
 
+;--- a mapped region has been found, address & size ok;
+;--- it may need to be enlarged!
+;--- EBX->MEMITEM
+;--- EDX=start physical address to map
+;--- EAX=pages of region to map
+;--- EDI=(new) size in pages
+;--- ESI=physical address start of MEMITEM
+
 foundregion:
 	@dprintf "searchregion: edx-eax=%lX-%lX edi=%lX ebx.base/size=%lX/%lX",edx,eax,edi,[ebx].MEMITEM.dwBase,[ebx].MEMITEM.dwSize
 	cmp edi,[ebx].MEMITEM.dwSize   ;size to be increased?
-	jbe @F
+	jbe @F                         ;jmp if no
+
+;--- v3.25: adjust EDX for pm_mapphysregion
+	push edx
+	mov ecx, edi
+	sub ecx, [ebx].MEMITEM.dwSize
+	shl ecx, 12
+	add edx, ecx
+
+;--- adjust curr memitem and next memitem
 	mov ecx,[ebx].MEMITEM.dwSize
 	mov eax,edi
 	mov [ebx].MEMITEM.dwSize, eax
-	sub eax, ecx
+	sub eax, ecx                   ;eax = size that has to be added
 	push eax
 	mov ecx,[ebx].MEMITEM.pNext
 	sub [ecx].MEMITEM.dwSize, eax
@@ -1473,15 +1489,22 @@ foundregion:
 	add eax,[ecx].MEMITEM.dwBase
 	xchg eax,[ecx].MEMITEM.dwBase
 	pop ecx
+
 ;--- and finally call pm to adjust the mapping;
 ;--- phys region edx:ecx at linear eax
 	push ebx
+
+;--- v3.25: first inform page manager about new address space
+	mov ebx, eax
+	call pm_AllocUserSpace		;EBX=linear address, ECX=pages
+
 	mov bl,0
 	call pm_mapphysregion
 	pop ebx
+	pop edx
 @@:
 	inc [ebx].MEMITEM.bCnt
-;--- return linear address in EAX
+;--- return linear address of EDX in EAX
 	mov eax,[ebx].MEMITEM.dwBase
 	sub edx, esi
 	add eax, edx
@@ -1546,7 +1569,7 @@ endif
 if ?USESEARCHREGION
 	push ss
 	pop ds
-	call searchregion			;search region EDX, size EAX (pages)
+	call searchregion			;search region EDX, size EAX (pages); if NC linear address in EAX
 else
 	call pm_searchphysregion	;search region EDX, size EAX (pages)
 endif
