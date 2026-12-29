@@ -1459,12 +1459,13 @@ FreeUserAddrSpace endp
 ;*** in: ECX=pages, EBX=linear address
 ;---     DS=GROUP16, ES=FLAT
 ;*** out: NC if successful, EAX=linear address, ECX preserved.
-;*** C on error
+;*** C on error ( 1. too many pages or 2. no phys. memory to backup new page tables)
 ;*** modifies EDI, ESI, EDX
-;*** updates: dwMaxOfsPT
-;--- 4 GB are 1.0000.0000/1000 == 100000 pages
-;--- example (dwMaxOfsPT = 2440):
-;--- 400000h - 2440 = 3FDBC0, SHR 2 = FF6F0 pages, FF6F0000h bytes
+;--- if new PTs are needed, they are allocated;
+;--- updates: dwMaxOfsPT (offset within 4 MB page table region)
+;--- example: 4 GB are 100000000h/1000h = 100000h pages
+;--- if dwMaxOfsPT == 2440h:
+;--- 100000h - (2440h SHR 2 [=910h]) = FF6F0h pages -> FF6F0000h bytes free space
 
 	@ResetTrace
 
@@ -1539,7 +1540,7 @@ newpagetab:
 
 ;--- convert PTE pointer EDI to offset in PT of SYSAREA1 (mapped page tables)
 ;--- example:
-;--- addr 400000 -> EDI=FFC03000
+;--- linear addr 400000 -> EDI=FFC03000
 ;--- subtract FFC00000 = 3000
 ;--- shr 10 = 0C
 ;--- load PTE of FFC00000+0C

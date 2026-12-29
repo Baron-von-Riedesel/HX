@@ -803,6 +803,12 @@ endif
 	pop ecx
 	sub [eax].MEMITEM.dwSize, ecx
 	jnz done
+	@dprintf "resizemem: next block's (%lX) size reduced to zero!", [eax].MEMITEM.dwBase
+
+;--- v3.25: don't cut the memitem chain
+	push [eax].MEMITEM.pNext
+	pop [ebx].MEMITEM.pNext
+
 	push eax
 	call _freememhandle
 	jmp done
@@ -1771,9 +1777,11 @@ _freeclientmemory endp
 ;--- assumes DS:GROUP16
 
 displayhdltab proc public
-if ?DISPLAYHDLTAB 
 
-_LTRACE_ = 1	;this should always be 1 here
+;--- v2.52: should be generally active for debug variant, since part of the API
+ifdef _DEBUG;?DISPLAYHDLTAB 
+
+;_LTRACE_ = 1	;this should always be 1 here
 
 	pushad
 	@dprintf "addr              size     flgs owner"

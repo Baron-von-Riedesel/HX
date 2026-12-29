@@ -6,10 +6,11 @@
   þ fixed regression in v3.22-v3.24: int 31h, ax=800h (physical address
     mapping) may have returned a wrong linear address if multiple mappings
     occured.
-  þ IOPL0 variant: check for client SS default bit was missing in CLI trap
-    handler stack frame setup, may have caused a GPF in ring 0.
-  þ int 31h, ax=800h: enlarging a mapping region never worked.
-
+  þ fixed IOPL0 variant: check for client SS default bit was missing in CLI
+    trap handler stack frame setup, may have caused a GPF in ring 0.
+  þ fixed int 31h, ax=800h: enlarging a mapping region never worked.
+  þ fixed int 31h, ax=503h: if enlarging a block consumed the full next (free)
+    block, the memory chain got corrupted.
 
   25.11.2026, version 3.24
 
