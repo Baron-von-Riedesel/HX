@@ -1470,12 +1470,12 @@ foundregion:
 	cmp edi,[ebx].MEMITEM.dwSize   ;size to be increased?
 	jbe @F                         ;jmp if no
 
-;--- v3.25: adjust EDX for pm_mapphysregion
+;--- v3.25: setup EDX for pm_mapphysregion;
+;--- must be done BEFORE current dwSize is updated!
 	push edx
-	mov ecx, edi
-	sub ecx, [ebx].MEMITEM.dwSize
-	shl ecx, 12
-	add edx, ecx
+	mov edx, [ebx].MEMITEM.dwSize
+	shl edx, 12
+	add edx, esi
 
 ;--- adjust curr memitem and next memitem
 	mov ecx,[ebx].MEMITEM.dwSize
@@ -1490,16 +1490,12 @@ foundregion:
 	xchg eax,[ecx].MEMITEM.dwBase
 	pop ecx
 
-;--- and finally call pm to adjust the mapping;
-;--- phys region edx:ecx at linear eax
 	push ebx
-
-;--- v3.25: first inform page manager about new address space
+;--- v3.25: inform page manager about new address space (in case it was the last item)
 	mov ebx, eax
-	call pm_AllocUserSpace		;EBX=linear address, ECX=pages
-
+	call pm_AllocUserSpace  ;EBX=linear address, ECX=pages
 	mov bl,0
-	call pm_mapphysregion
+	call pm_mapphysregion   ;EAX=linear address, EDX=phys. address, ECX=pages
 	pop ebx
 	pop edx
 @@:
