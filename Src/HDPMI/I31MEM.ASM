@@ -733,6 +733,31 @@ endif
 	align 4
 freemem endp
 
+;--- increase memory block [EBX] by ECX pages
+;--- adjust size of current block and size + base of next block
+;--- free next block if size goes to zero.
+;--- ebx preserved, eax, ecx, edx modified
+
+increasememblk proc
+	add [ebx].MEMITEM.dwSize, ecx
+	push ecx
+	shl ecx,12
+	mov eax,[ebx].MEMITEM.pNext
+	add [eax].MEMITEM.dwBase, ecx
+	pop ecx
+	sub [eax].MEMITEM.dwSize, ecx
+	jnz done
+	@dprintf "increasememblk: next block's (%lX) size reduced to zero!", [eax].MEMITEM.dwBase
+
+;--- v3.25: unlink the item and add it to the "free" list
+	push [eax].MEMITEM.pNext
+	pop [ebx].MEMITEM.pNext
+	push eax
+	call _freememhandle
+done:
+	ret
+increasememblk endp
+
 ;--- internal function used by int 31h, ax=503h and ax=505h
 ;--- in: eax=new size in bytes
 ;--- ebx=handle
@@ -795,22 +820,7 @@ endif
 	pop es
 	jc err8013_1
 @@:
-	add [ebx].MEMITEM.dwSize, ecx
-	push ecx
-	shl ecx,12
-	mov eax,[ebx].MEMITEM.pNext
-	add [eax].MEMITEM.dwBase, ecx
-	pop ecx
-	sub [eax].MEMITEM.dwSize, ecx
-	jnz done
-	@dprintf "resizemem: next block's (%lX) size reduced to zero!", [eax].MEMITEM.dwBase
-
-;--- v3.25: don't cut the memitem chain
-	push [eax].MEMITEM.pNext
-	pop [ebx].MEMITEM.pNext
-
-	push eax
-	call _freememhandle
+	call increasememblk
 	jmp done
 
 ;--- block shrinks
@@ -1474,37 +1484,42 @@ error:
 foundregion:
 	@dprintf "searchregion: edx-eax=%lX-%lX edi=%lX ebx.base/size=%lX/%lX",edx,eax,edi,[ebx].MEMITEM.dwBase,[ebx].MEMITEM.dwSize
 	cmp edi,[ebx].MEMITEM.dwSize   ;size to be increased?
-	jbe @F                         ;jmp if no
+	jbe nosizechg                  ;jmp if no
 
-;--- v3.25: setup EDX for pm_mapphysregion;
+;--- v3.25: ensure user space is generated
+;--- this may fail, so do it BEFORE any MEMITEM is changed
+	push ebx
+	mov ecx, edi
+	sub ecx, [ebx].MEMITEM.dwSize
+	mov ebx, [ebx].MEMITEM.pNext
+	mov ebx, [ebx].MEMITEM.dwBase
+	call pm_AllocUserSpace	;EBX=linear address, ECX=pages
+	pop ebx
+	jc error
+
+;--- v3.25: setup EDX, EAX and ECX for pm_mapphysregion;
 ;--- must be done BEFORE current dwSize is updated!
+
 	push edx
+	push ebx
 	mov edx, [ebx].MEMITEM.dwSize
 	shl edx, 12
 	add edx, esi
 
-;--- adjust curr memitem and next memitem
-	mov ecx,[ebx].MEMITEM.dwSize
-	mov eax,edi
-	mov [ebx].MEMITEM.dwSize, eax
-	sub eax, ecx                   ;eax = size that has to be added
-	push eax
-	mov ecx,[ebx].MEMITEM.pNext
-	sub [ecx].MEMITEM.dwSize, eax
-	shl eax, 12
-	add eax,[ecx].MEMITEM.dwBase
-	xchg eax,[ecx].MEMITEM.dwBase
-	pop ecx
+	mov eax, [ebx].MEMITEM.pNext
+	mov eax, [eax].MEMITEM.dwBase
 
-	push ebx
-;--- v3.25: inform page manager about new address space (in case it was the last item)
-	mov ebx, eax
-	call pm_AllocUserSpace  ;EBX=linear address, ECX=pages
+	mov ecx, edi
+	sub ecx, [ebx].MEMITEM.dwSize
+
+	pushad
+	call increasememblk
+	popad
 	mov bl,0
 	call pm_mapphysregion   ;EAX=linear address, EDX=phys. address, ECX=pages
 	pop ebx
 	pop edx
-@@:
+nosizechg:
 	inc [ebx].MEMITEM.bCnt
 ;--- return linear address of EDX in EAX
 	mov eax,[ebx].MEMITEM.dwBase

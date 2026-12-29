@@ -49,6 +49,7 @@ I31050B : test int 31h, ax=050Bh (get mem info)
 I310800 : test int 31h, ax=0800h + 0801h (map/unmap physical region)
 I3108005: test int 31h, ax=0800h, enlarging mapped regions (VDS used to check PTEs, fixed in v3.25)
 I3108006: test int 31h, ax=0800h, check regression in v3.22-v3.24 (VDS used to check PTEs, fixed in v3.25)
+I3108008: test int 31h, ax=0800h, enlarging mapped region entirely consumes next block (fixed in v3.25)
 I31090X : test virtual interrupt functions (int 31, ax=09xxh)
 i310e00 : get coproc state with int 31h, ax=0e00
 I4B8105 : test HDPMI's VDS scatter/gather lock implementation
