@@ -475,7 +475,7 @@ _FreeMemory proc
 	test [ebx].MEMITEM.flags,HDLF_ALLOC;is region already free?
 	jz error
 
-	mov esi, eax					;save previous block is ESI
+	mov esi, eax					;save previous block in ESI
 
 	mov eax,[ebx].MEMITEM.dwBase
 	mov ecx,[ebx].MEMITEM.dwSize
@@ -867,9 +867,10 @@ resizemem3:
 ;--- the old block must then be released
 ;--- esi = current handle
 ;--- edx = new size
+;--- ebp = if bit 0==1, committed memory
 
 resizemem2:
-	@dprintf "resizemem: cannot enlarge memory block"
+	@dprintf "resizemem: cannot enlarge memory block in-place"
 
 	xor ebx, ebx
 	mov ecx, edx
@@ -883,7 +884,7 @@ resizemem2:
 	mov al, [esi].MEMITEM.bOwner
 	mov [ebx].MEMITEM.bOwner, al
 
-	test ebp,1
+	test ebp,1  ;committed memory?
 	jz @F
 	mov ecx,[ebx].MEMITEM.dwSize	;new size
 	mov eax,[esi].MEMITEM.dwSize	;old size
@@ -904,7 +905,7 @@ resizemem2:
 	@dprintf "resizemem: PTEs moved"
 	push ebx
 	mov ebx, esi
-	mov esi, [ebx].MEMITEM.dwSize	;get old size in ESI
+	mov esi, [ebx].MEMITEM.dwSize	;get old size in ESI; needed if called by int 31h, ax=505h
 	call _FreeMemoryInt				;free the old handle
 	@dprintf "resizemem: old block freed"
 	pop ebx
@@ -1401,11 +1402,13 @@ endif
 if ?USESEARCHREGION
 
 ;--- v3.22: check if region edx:eax is already mapped;
-;--- edx=phys. address
-;--- eax=size in pages
-;--- called by mapphysregion (ax=800h)
-;--- C: no region found, edx & eax must be preserved.
-;--- NC: region found, size adjusted if req. size was larger.
+;--- called by mapphysregion (int 31h, ax=800h)
+;--- modifies ebx, ecx, esi, edi
+;--- in: edx=phys. address (bits 0-11 cleared)
+;---     eax=size in pages
+;--- out: C, nothing adequate found, edx & eax are preserved.
+;---      NC, region found, size adjusted if req. size was larger, eax=linear address;
+;---      MEMITEM.bCnt incremented.
 
 searchregion proc
 
@@ -1574,12 +1577,12 @@ if 1
 	shr eax,12
 endif
 
-;--- v3.22: the strategy for physical region mappings is to be changed;
-;--- 1. scan the MEMITEM list for mapping regions.
-;--- 2. call pm for each such region to check if the region is suitable to fully contain the requested block.
-;--- 3. if yes, increment MEMITEM.bCnt and use this region's linear address.
-;--- 4. if no suitable region is found, create a new one, init MEMITEM.bCnt.
+;--- v3.22: the strategy for physical region mappings has been changed;
+;--- searchregion - scans the MEMITEM list for mapping regions; returns NC
+;--- if a suitable region has been found - nothing more to do.
+;--- if searchregion failed ( returning C), a new region is created.
 ;---
+;--- old strategy:
 ;--- pm_searchphysregion scans the page tables; it might return linear addresses in the system area;
 ;--- it was implemented before I31MEM handled user address space exclusively; should be removed probably.
 
@@ -1591,21 +1594,21 @@ else
 	call pm_searchphysregion	;search region EDX, size EAX (pages)
 endif
 	jnc found
-	xor ebx, ebx
+	xor ebx, ebx				;no specific linear address
 	mov ecx, eax
 ife ?USESEARCHREGION
 	push ss
 	pop ds
 endif
-	call _allocaddrspace		;changes eax only
+	call _allocaddrspace		;get ECX pages address space (modifies eax only)
 	jc error
 	or [eax].MEMITEM.flags, HDLF_MAPPED
 	mov [eax].MEMITEM.bCnt, 1	;v3.22
 	mov eax,[eax].MEMITEM.dwBase
 	mov bl,0					;dont set PWT/PCD flag in PTEs
-	call pm_mapphysregion		;map ECX pages, cannot fail
+	call pm_mapphysregion		;map ECX pages at linear EAX, cannot fail
 
-	@dprintf "mapphysregion: phys2lin successfull, mapped at %lX",eax
+	@dprintf "mapphysregion: mapping succeeded, linear address=%lX",eax
 found:
 	mov cx,word ptr [esp].PUSHADS.rCX
 	and ch,0Fh
@@ -1615,7 +1618,6 @@ found:
 	mov [esp].PUSHADS.rBX, ax
 	clc
 	popad
-;	or byte ptr [esp+2*4+2*4+1],1	;set client TF (debugging)
 	ret
 error:
 	@dprintf "mapphysregion: error, ax=%X", ax
@@ -1684,8 +1686,8 @@ searchlinearregion endp
 
 endif
 
-;--- int 31h, ax=0801h, bx:cx=linear address of region to unmap
-;--- the region will only be found if bits 12-31 match member dwBase in MEMITEM.
+;--- int 31h, ax=0801h, bx:cx=linear address of region to unmap;
+;--- the region will only be found if bits 12-31 match member dwBase in MEMITEM???
 
 unmapphysregion proc public
 

@@ -6,7 +6,7 @@ dispidt : display IDT; won't run with hdpmi option -s
 dostest : test int 21h 
 dpmitest: simplest DPMI client, just terminates with int 21h, ah=4Ch
 emuhlt  : test HLT emulation
-example : tran's IRQ sample
+example : tran's IRQ sample; load jhdpmi.dll (Jemm only) to achieve full DPMI compliance
 exc00   : test exc 00 to int 00
 exc01mz : test int 1 routing
 exc03mz : test int 3 routing
@@ -43,7 +43,7 @@ I3103022: test int 31h, ax=0302h IF on real-mode entry (fixed in v3.23)
 I3105032: test int 31h, ax=0503h (resize mem block)
 I3105037: test int 31h, ax=0503h resize mem block, fully consuming next free block (fixed in v3.25)
 I310508 : test int 31h, ax=0508h (map phys. device/memory)
-I310508a: test int 31h, ax=0508h (change from mapped to committed)
+I310508A: test int 31h, ax=0508h (change from mapped to committed)
 I310509 : test int 31h, ax=0509h (map DOS memory)
 I31050B : test int 31h, ax=050Bh (get mem info)
 I310800 : test int 31h, ax=0800h + 0801h (map/unmap physical region)
@@ -51,7 +51,7 @@ I3108005: test int 31h, ax=0800h, enlarging mapped regions (VDS used to check PT
 I3108006: test int 31h, ax=0800h, check regression in v3.22-v3.24 (VDS used to check PTEs, fixed in v3.25)
 I3108008: test int 31h, ax=0800h, enlarging mapped region entirely consumes next block (fixed in v3.25)
 I31090X : test virtual interrupt functions (int 31, ax=09xxh)
-i310e00 : get coproc state with int 31h, ax=0e00
+I310E00 : get coproc state with int 31h, ax=0e00
 I4B8105 : test HDPMI's VDS scatter/gather lock implementation
 int2129 : test int 21h, ax=2900h (parse filename, fill FCB); returns DS:ESI pointing behind filename to parse
 int212F : DTA test   

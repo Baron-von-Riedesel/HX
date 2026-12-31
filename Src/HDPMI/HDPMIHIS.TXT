@@ -11,6 +11,9 @@
   þ fixed int 31h, ax=800h: enlarging a mapping region never worked.
   þ fixed int 31h, ax=503h: if enlarging a block consumed the full next (free)
     block, the memory chain got corrupted.
+  þ fixed int 31h, ax=503h: physical memory leak may have happened if a
+    block couldn't be enlarged in-place and was moved to an address that was
+    previously used by another block.
 
   25.11.2026, version 3.24
 

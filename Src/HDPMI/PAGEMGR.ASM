@@ -141,7 +141,7 @@ dwMaxOfsPT	dd 0		;offset free space in page table region
 ;--- the page pool are uncommitted PTEs (XMS) that are
 ;--- stored in the page tables. the pool is scanned from top to bottom.
 
-dwMaxPool	dd 0		;top of page pool
+dwMaxPool	dd 0		;top of page pool (offset)
 dwPagePool	dd 0		;uncommitted PTEs (XMS+I15) in page pool
 
 PhysBlk		PHYSBLK <0>	;linked list of physical memory blocks allocated
@@ -2047,15 +2047,17 @@ exit:
 pm_UncommitRegion endp
 
 ;--- move PTEs from one block to another
+;--- called by i31mem, ax=503h if a mem block cannot be increased in-place.
 ;--- eax = lin addr of old block
 ;--- edx = lin addr of new block
 ;--- ecx = size in pages (may be 0)
+;--- ds=GROUP16
 
 pm_MovePTEs proc public uses es esi edi ebx
 	push byte ptr _FLATSEL_
 	pop es
 	@dprintf "MovePTEs: mov %lX pages from %lX to %lX",ecx,eax,edx
-	push eax
+;	push eax
 	push ecx
 
 	call Linear2PT
@@ -2066,6 +2068,10 @@ pm_MovePTEs proc public uses es esi edi ebx
 
 	push es
 	pop ds
+
+;--- v3.25: don't just move PTEs, exchange them
+;--- to avoid physical memory leaks
+if 0
 	push esi
 	push ecx
 	rep movsd
@@ -2073,13 +2079,24 @@ pm_MovePTEs proc public uses es esi edi ebx
 	pop edi
 
 ;--- clear PTEs in src block
-	pop ds
 	mov eax, PTF_NORMAL
 	rep stosd
-
-	pop ecx
-	pop ebx
-	call updatetlb
+	pop ds
+else
+	jecxz done
+@@:
+	mov eax,[edi]
+	movsd
+	mov [esi-4],eax
+	loop @B
+	pop ds
+;--- no need to update page pool variables here -
+;--- pm_uncommitregion for old block will be called just after this proc
+done:
+endif
+	pop ecx   ;pages
+;	pop ebx   ;linear address old block
+;	call updatetlb  ;v3.25: will be done by pm_uncommitregion
 ;	@dprintf "MovePTEs: exit"
 	ret
 	align 4
