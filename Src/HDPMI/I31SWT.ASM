@@ -370,6 +370,16 @@ endif
 ;--- v3.24: change "popf" & "retf" to "iret"
 ;	mov ss:[edx+0],si
 ;	mov ss:[edx+2],eax
+;--- If a hardware interrupt entered this callback, its IRET frame may still be there
+;--- ( same CS:IP ). DOS/4GW returns with IF=0 in RMCS.rFlags for the IRQ of the sound card;
+;--- the interrupted real-mode code would then continue with interrupts disabled.
+;--- So if IF was set in the original frame, keep it set.
+	cmp ss:[edx+0],eax
+	jnz @F
+	test byte ptr ss:[edx+5],2
+	jz @F
+	or si,200h
+@@:
 	mov ss:[edx+0],eax
 	mov ss:[edx+4],si
 
